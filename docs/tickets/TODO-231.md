@@ -27,6 +27,9 @@ and label colours of the two SVG charts.
   in the dark theme.
 - **AC-3** The choice is persisted in `localStorage` and restored on load, so a
   refresh keeps the theme the user picked.
+- **AC-4** With no valid theme stored (nothing stored, an unknown value, or
+  `localStorage` blocked), the dashboard starts in the dark theme. The OS setting
+  (`prefers-color-scheme`) is ignored. A stored choice (AC-3) still wins.
 
 Fences:
 
@@ -36,7 +39,8 @@ Fences:
 
 ## Open questions
 
-- Default theme when nothing is stored: light, dark, or follow the OS setting?
+- ~~Default theme when nothing is stored: light, dark, or follow the OS setting?~~
+  Resolved: dark, ignoring the OS setting. See AC-4.
 
 ## Definition of done
 

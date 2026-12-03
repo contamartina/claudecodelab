@@ -14,6 +14,51 @@
   var LATE_LIMIT = 20;
   var SVG_NS = 'http://www.w3.org/2000/svg';
 
+  // ---------- Theme ----------
+  // Colours live only in style.css, keyed on <html data-theme="light|dark">.
+  // Dark by default (TODO-231 AC-4); the OS colour-scheme setting is deliberately ignored.
+
+  var THEME_KEY = 'ops-dashboard.theme';
+  var THEMES = ['light', 'dark'];
+  var DEFAULT_THEME = 'dark';
+
+  /** window.localStorage, or null when the browser blocks it. */
+  function defaultStorage(document) {
+    try {
+      return document.defaultView ? document.defaultView.localStorage : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  /** The stored theme, or the default when nothing valid is stored or storage is blocked. */
+  function readTheme(storage) {
+    try {
+      var stored = storage ? storage.getItem(THEME_KEY) : null;
+      return THEMES.indexOf(stored) >= 0 ? stored : DEFAULT_THEME;
+    } catch (e) {
+      return DEFAULT_THEME;
+    }
+  }
+
+  function saveTheme(storage, theme) {
+    try {
+      if (storage) {
+        storage.setItem(THEME_KEY, theme);
+      }
+    } catch (e) {
+      // Storage blocked: the theme still applies for this page view.
+    }
+  }
+
+  function applyTheme(document, theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+  }
+
+  function otherTheme(theme) {
+    return theme === 'dark' ? 'light' : 'dark';
+  }
+
   // ---------- API client ----------
 
   function createApi(fetchImpl) {
@@ -104,10 +149,14 @@
 
   // ---------- App ----------
 
-  function initApp(document, fetchImpl) {
+  function initApp(document, fetchImpl, storage) {
     var api = createApi(fetchImpl);
+    if (storage === undefined) {
+      storage = defaultStorage(document);
+    }
 
     var els = {
+      themeToggle: document.getElementById('theme-toggle'),
       status: document.getElementById('status-line'),
       form: document.getElementById('range-form'),
       from: document.getElementById('range-from'),
@@ -126,6 +175,7 @@
     };
 
     var state = {
+      theme: readTheme(storage),
       today: null,
       from: null,
       to: null,
@@ -172,6 +222,14 @@
     }
 
     // ---------- Rendering ----------
+
+    /** Apply state.theme to <html> and label the toggle with the theme a click gives. */
+    function renderTheme() {
+      applyTheme(document, state.theme);
+      var next = otherTheme(state.theme);
+      els.themeToggle.textContent = next === 'dark' ? 'Dark theme' : 'Light theme';
+      els.themeToggle.setAttribute('aria-label', 'Switch to ' + next + ' theme');
+    }
 
     function renderKpis(kpis) {
       setKpi(els.kpiOnTime, formatRate(kpis.onTimeRate));
@@ -333,6 +391,13 @@
       return load(range.from, range.to);
     }
 
+    renderTheme();
+    els.themeToggle.addEventListener('click', function () {
+      state.theme = otherTheme(state.theme);
+      saveTheme(storage, state.theme);
+      renderTheme();
+    });
+
     els.form.addEventListener('submit', function (event) {
       event.preventDefault();
       state.preset = null;
@@ -378,6 +443,8 @@
   if (typeof module !== 'undefined') {
     module.exports = exported;
   } else if (root.document) {
+    // Apply the stored theme now, before first paint, so a dark choice never flashes light.
+    applyTheme(root.document, readTheme(defaultStorage(root.document)));
     root.OpsDashboard = exported;
     root.document.addEventListener('DOMContentLoaded', function () {
       root.OpsDashboard.app = initApp(root.document, root.fetch.bind(root));
